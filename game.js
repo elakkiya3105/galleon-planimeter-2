@@ -66,6 +66,7 @@ const gameState = {
   activations: 0,
   capturedCells: new Set(), // "col,row" keys
   laneCaptured: [new Set(), new Set()], // Level 3 per-lane captured cells
+  zoneCaptured: [new Set(), new Set(), new Set()], // Level 5 per-zone captured cells
 };
 
 const player = {
@@ -98,6 +99,12 @@ const ballastObstacles = [
 const LEVEL3_LANES = [
   { name: "Upper Lane", minCol: 5, maxCol: 27, minRow: 9, maxRow: 12, targetArea: 12 },
   { name: "Lower Lane", minCol: 5, maxCol: 27, minRow: 15, maxRow: 18, targetArea: 16 },
+];
+
+const LEVEL5_ZONES = [
+  { name: "Stern", minCol: 5, maxCol: 12, minRow: 9, maxRow: 18, targetArea: 10 },
+  { name: "Midship", minCol: 12, maxCol: 20, minRow: 9, maxRow: 18, targetArea: 14 },
+  { name: "Bow", minCol: 20, maxCol: 27, minRow: 9, maxRow: 18, targetArea: 16 },
 ];
 
 // Mechanical maze barriers for Level 4 (grid cell blocks creating narrow paths)
@@ -367,7 +374,7 @@ function drawGrid(width, height) {
 }
 
 function drawLevel4Maze() {
-  if (gameState.level !== 4) return;
+  if (gameState.level < 4) return;
 
   ctx.save();
   for (const b of LEVEL4_BARRIERS) {
@@ -438,7 +445,7 @@ function drawLevel4Maze() {
 }
 
 function isBlockedByMazeBarrier(col, row) {
-  if (gameState.level !== 4) return false;
+  if (gameState.level < 4) return false;
   const staticBlocked = LEVEL4_BARRIERS.some(
     (b) => col > b.minCol && col < b.maxCol && row > b.minRow && row < b.maxRow
   );
@@ -696,6 +703,12 @@ function captureEnclosedTerritory(loopStartIndex) {
               gameState.laneCaptured[idx].add(key);
             }
           });
+        } else if (gameState.level === 5) {
+          LEVEL5_ZONES.forEach((zone, idx) => {
+            if (c >= zone.minCol && c < zone.maxCol && r >= zone.minRow && r < zone.maxRow) {
+              gameState.zoneCaptured[idx].add(key);
+            }
+          });
         }
       }
     }
@@ -723,6 +736,11 @@ function captureEnclosedTerritory(loopStartIndex) {
     const lowerTarget = LEVEL3_LANES[1].targetArea;
     currentAreaDisplay.textContent = `Current: Upper ${upperCount}/${upperTarget} | Lower ${lowerCount}/${lowerTarget}`;
     levelCompleted = upperCount === upperTarget && lowerCount === lowerTarget;
+  } else if (gameState.level === 5) {
+    const counts = gameState.zoneCaptured.map((s) => s.size);
+    const targets = LEVEL5_ZONES.map((z) => z.targetArea);
+    currentAreaDisplay.textContent = `Current: ${counts[0]}/${targets[0]} | ${counts[1]}/${targets[1]} | ${counts[2]}/${targets[2]}`;
+    levelCompleted = counts.every((cnt, idx) => cnt === targets[idx]);
   } else {
     currentAreaDisplay.textContent = `Current Area: ${currentArea} cells`;
     levelCompleted = currentArea === TARGET_AREA;
@@ -1029,7 +1047,7 @@ function updateTimer(dt) {
 }
 
 function updateLevel4Obstacles(dt) {
-  if (gameState.mode !== "playing" || gameState.level !== 4) return;
+  if (gameState.mode !== "playing" || gameState.level < 4) return;
 
   for (const tb of level4TimedBarriers) {
     tb.timer += dt;
@@ -1085,6 +1103,7 @@ function startLevel(levelNumber) {
   gameState.activations = 0;
   gameState.capturedCells.clear();
   gameState.laneCaptured = [new Set(), new Set()];
+  gameState.zoneCaptured = [new Set(), new Set(), new Set()];
   completedLoops.length = 0;
 
   if (levelNumber === 3) {
@@ -1133,7 +1152,7 @@ function startLevel(levelNumber) {
     ballastObstacles[2].y = (DECK_BOUNDS.minRow + 1) * GRID_SIZE;
     ballastObstacles[2].speed = 115;
     ballastObstacles[2].lane = 0;
-  } else if (levelNumber === 3 || levelNumber === 4) {
+  } else if (levelNumber === 3 || levelNumber === 4 || levelNumber === 5) {
     // Upper lane / maze obstacles
     ballastObstacles[0].x = (LEVEL3_LANES[0].minCol + 4) * GRID_SIZE;
     ballastObstacles[0].y = (LEVEL3_LANES[0].minRow + 1) * GRID_SIZE;
@@ -1165,6 +1184,10 @@ function startLevel(levelNumber) {
   if (levelNumber === 3) {
     targetAreaDisplay.textContent = `Targets: Upper ${LEVEL3_LANES[0].targetArea} | Lower ${LEVEL3_LANES[1].targetArea}`;
     currentAreaDisplay.textContent = `Current: Upper 0/${LEVEL3_LANES[0].targetArea} | Lower 0/${LEVEL3_LANES[1].targetArea}`;
+  } else if (levelNumber === 5) {
+    const t = LEVEL5_ZONES.map((z) => z.targetArea);
+    targetAreaDisplay.textContent = `Targets: ${t[0]} | ${t[1]} | ${t[2]}`;
+    currentAreaDisplay.textContent = `Current: 0/${t[0]} | 0/${t[1]} | 0/${t[2]}`;
   } else {
     targetAreaDisplay.textContent = `Target Area: ${TARGET_AREA} cells`;
     currentAreaDisplay.textContent = `Current Area: 0 cells`;
