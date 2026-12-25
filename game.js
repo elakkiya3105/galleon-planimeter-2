@@ -6,6 +6,8 @@ const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
 const completeTitle = document.getElementById("completeTitle");
 const completeSummary = document.getElementById("completeSummary");
 const nextLevelButton = document.getElementById("nextLevelButton");
+const playAgainButton = document.getElementById("playAgainButton");
+const restartButton = document.getElementById("restartButton");
 const startButton = document.getElementById("startButton");
 const hud = document.getElementById("hud");
 const levelDisplay = document.getElementById("levelDisplay");
@@ -758,7 +760,7 @@ function captureEnclosedTerritory(loopStartIndex) {
     gameState.mode = "completed";
     statusText.textContent = `Level ${gameState.level} Completed!`;
     completeTitle.textContent =
-      gameState.level === 5 ? "Level 5 Completed! Victory!" : `Level ${gameState.level} Completed!`;
+      gameState.level === 5 ? "Victory! All 5 Levels Completed!" : `Level ${gameState.level} Completed!`;
     completeSummary.textContent =
       gameState.level === 5
         ? "You conquered the final galleon deck and enclosed all 3 target territories!"
@@ -772,8 +774,10 @@ function captureEnclosedTerritory(loopStartIndex) {
       nextLevelButton.textContent = `Start Level ${gameState.level + 1}`;
       nextLevelButton.dataset.nextLevel = String(gameState.level + 1);
       nextLevelButton.style.display = "inline-block";
+      playAgainButton.classList.add("hidden");
     } else {
       nextLevelButton.style.display = "none";
+      playAgainButton.classList.remove("hidden");
     }
     levelCompleteOverlay.classList.remove("hidden");
   } else {
@@ -1056,12 +1060,13 @@ function updateTimer(dt) {
       return;
     }
     gameState.mode = "failed";
-    statusText.textContent = "Time's up!";
-    completeTitle.textContent = "Time's Up!";
-    completeSummary.textContent = `You needed ${TARGET_AREA} cells before the timer ran out.`;
+    statusText.textContent = "Game Over!";
+    completeTitle.textContent = "Game Over";
+    completeSummary.textContent = `Time's up on Level ${gameState.level}! Try again or restart from Level 1.`;
     nextLevelButton.textContent = `Retry Level ${gameState.level}`;
     nextLevelButton.dataset.nextLevel = String(gameState.level);
     nextLevelButton.style.display = "inline-block";
+    playAgainButton.classList.remove("hidden");
     levelCompleteOverlay.classList.remove("hidden");
   }
 }
@@ -1258,6 +1263,14 @@ startButton.addEventListener("click", () => {
 nextLevelButton.addEventListener("click", () => {
   const next = Number(nextLevelButton.dataset.nextLevel || 2);
   startLevel(next);
+});
+
+playAgainButton.addEventListener("click", () => {
+  startLevel(1);
+});
+
+restartButton.addEventListener("click", () => {
+  startLevel(gameState.level);
 });
 
 requestAnimationFrame(gameLoop);
