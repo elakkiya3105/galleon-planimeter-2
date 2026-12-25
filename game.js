@@ -69,6 +69,7 @@ const ballastObstacles = [
 
 const keysPressed = new Set();
 let lastTimestamp = 0;
+let warningBannerTimer = 0;
 
 function drawOceanBackground(width, height) {
   const oceanGrad = ctx.createLinearGradient(0, 0, 0, height);
@@ -632,9 +633,41 @@ function updateBallastObstacles(dt) {
     if (dist < player.radius + obs.radius) {
       tracedPath.length = 0;
       tracedPath.push({ col: player.col, row: player.row });
-      statusText.textContent = "Hit ballast! Trace reset — avoid moving weights";
+      player.targetCol = player.col;
+      player.targetRow = player.row;
+      warningBannerTimer = 2.2;
+      statusText.textContent = "Hit ballast! Trace reset — try again";
     }
   }
+
+  if (warningBannerTimer > 0) {
+    warningBannerTimer = Math.max(0, warningBannerTimer - dt);
+  }
+}
+
+function drawWarningBanner() {
+  if (warningBannerTimer <= 0) return;
+
+  ctx.save();
+  const alpha = Math.min(1, warningBannerTimer);
+  ctx.fillStyle = `rgba(180, 40, 40, ${0.85 * alpha})`;
+  ctx.strokeStyle = `rgba(255, 130, 130, ${0.9 * alpha})`;
+  ctx.lineWidth = 1.5;
+
+  const boxW = 420;
+  const boxH = 40;
+  const x = (canvas.width - boxW) / 2;
+  const y = 20;
+
+  ctx.fillRect(x, y, boxW, boxH);
+  ctx.strokeRect(x, y, boxW, boxH);
+
+  ctx.fillStyle = `rgba(255, 240, 240, ${alpha})`;
+  ctx.font = "600 15px 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("Ballast Collision! Tracing path reset — Try again", canvas.width / 2, y + boxH / 2);
+  ctx.restore();
 }
 
 function render() {
@@ -651,6 +684,7 @@ function render() {
   drawBoundaryWheels();
   drawBallastObstacles();
   drawPlayer();
+  drawWarningBanner();
 }
 
 function gameLoop(timestamp) {
