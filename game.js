@@ -125,6 +125,7 @@ const keysPressed = new Set();
 let lastTimestamp = 0;
 let warningBannerTimer = 0;
 let warningBannerText = "Ballast Collision! Tracing path reset — Try again";
+let lowTimeTriggered = false;
 
 function drawOceanBackground(width, height) {
   const oceanGrad = ctx.createLinearGradient(0, 0, 0, height);
@@ -907,9 +908,10 @@ function updateBallastObstacles(dt) {
     const maxX = bounds.maxCol * GRID_SIZE;
     const minY = bounds.minRow * GRID_SIZE;
     const maxY = bounds.maxRow * GRID_SIZE;
+    const speedBoost = gameState.level === 4 && lowTimeTriggered ? 1.45 : 1;
 
-    obs.x += obs.dirCol * obs.speed * dt;
-    obs.y += obs.dirRow * obs.speed * dt;
+    obs.x += obs.dirCol * obs.speed * speedBoost * dt;
+    obs.y += obs.dirRow * obs.speed * speedBoost * dt;
 
     if (obs.x <= minX) {
       obs.x = minX;
@@ -995,7 +997,19 @@ function updateTimer(dt) {
   gameState.timeRemaining = Math.max(0, gameState.timeRemaining - dt);
   timerDisplay.textContent = `Time: ${Math.ceil(gameState.timeRemaining)}s`;
 
+  if (gameState.level === 4 && gameState.timeRemaining <= 15 && !lowTimeTriggered) {
+    lowTimeTriggered = true;
+    warningBannerText = "Low Time! Obstacles speeding up!";
+    warningBannerTimer = 2.0;
+    statusText.textContent = "Hurry! Obstacles are faster!";
+  }
+
   if (gameState.timeRemaining <= 0) {
+    if (gameState.level === 4) {
+      startLevel(4);
+      statusText.textContent = "Time's up! Level 4 restarted";
+      return;
+    }
     gameState.mode = "failed";
     statusText.textContent = "Time's up!";
     completeTitle.textContent = "Time's Up!";
@@ -1060,6 +1074,7 @@ function startLevel(levelNumber) {
   gameState.mode = "playing";
   gameState.level = levelNumber;
   gameState.timeRemaining = config.timeLimit;
+  lowTimeTriggered = false;
   gameState.activations = 0;
   gameState.capturedCells.clear();
   gameState.laneCaptured = [new Set(), new Set()];
