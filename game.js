@@ -2,14 +2,18 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const startOverlay = document.getElementById("startOverlay");
+const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
 const startButton = document.getElementById("startButton");
 const hud = document.getElementById("hud");
 const levelDisplay = document.getElementById("levelDisplay");
+const targetAreaDisplay = document.getElementById("targetAreaDisplay");
+const currentAreaDisplay = document.getElementById("currentAreaDisplay");
 const statusText = document.getElementById("statusText");
 
 const GRID_SIZE = 40;
 const COLS = canvas.width / GRID_SIZE; // 24
 const ROWS = canvas.height / GRID_SIZE; // 15
+const TARGET_AREA = 12;
 
 // Equal-sized cell bounds covering the galleon deck
 const DECK_BOUNDS = {
@@ -414,10 +418,19 @@ function captureEnclosedTerritory(loopStartIndex) {
     }
   }
 
-  statusText.textContent =
-    newlyCaptured > 0
-      ? `Boundary completed! +${newlyCaptured} cells (Total: ${gameState.capturedCells.size})`
-      : `Boundary completed! Total: ${gameState.capturedCells.size} cells`;
+  const currentArea = gameState.capturedCells.size;
+  currentAreaDisplay.textContent = `Current Area: ${currentArea} cells`;
+
+  if (currentArea === TARGET_AREA) {
+    gameState.mode = "completed";
+    statusText.textContent = "Level 1 Completed!";
+    levelCompleteOverlay.classList.remove("hidden");
+  } else {
+    statusText.textContent =
+      newlyCaptured > 0
+        ? `Boundary completed! +${newlyCaptured} cells`
+        : `Boundary completed!`;
+  }
 }
 
 function recordGridVertex(col, row) {
@@ -555,9 +568,12 @@ function startLevel(levelNumber) {
   gameState.level = levelNumber;
 
   startOverlay.classList.add("hidden");
+  levelCompleteOverlay.classList.add("hidden");
   hud.classList.remove("hidden");
   levelDisplay.textContent = `Level ${levelNumber}`;
-  statusText.textContent = "Use Arrow Keys or Mouse to move";
+  targetAreaDisplay.textContent = `Target Area: ${TARGET_AREA} cells`;
+  currentAreaDisplay.textContent = `Current Area: ${gameState.capturedCells.size} cells`;
+  statusText.textContent = "Use Arrow Keys or Mouse to trace";
 }
 
 window.addEventListener("keydown", (e) => {

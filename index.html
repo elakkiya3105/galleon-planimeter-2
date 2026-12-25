@@ -12,6 +12,8 @@
       <div class="hud-brand">Galleon Planimeter</div>
       <div class="hud-info">
         <span id="levelDisplay" class="hud-badge">Level 1</span>
+        <span id="targetAreaDisplay" class="hud-badge">Target Area: 12 cells</span>
+        <span id="currentAreaDisplay" class="hud-badge">Current Area: 0 cells</span>
         <span id="statusText" class="hud-status">Survey the sunken galleon</span>
       </div>
     </header>
@@ -29,6 +31,16 @@
           <button id="startButton" class="start-btn" type="button">
             Start Game
           </button>
+        </div>
+      </div>
+
+      <div id="levelCompleteOverlay" class="overlay hidden">
+        <div class="overlay-card">
+          <p class="eyebrow">Survey Target Matched</p>
+          <h2 class="game-title">Level 1 Completed!</h2>
+          <p id="completeSummary" class="game-subtitle">
+            You measured the exact target area of 12 cells on the galleon deck.
+          </p>
         </div>
       </div>
     </div>
