@@ -71,11 +71,16 @@ const boundaryWheels = [
   { col: 15, row: 12, x: 15 * GRID_SIZE, y: 12 * GRID_SIZE, dirCol: -1, dirRow: 0, speed: 65, angle: 0 },
 ];
 
-// Moving ballast obstacles for Level 2 (different speeds)
+// Moving ballast obstacles for Level 2 & Level 3
 const ballastObstacles = [
-  { x: 0, y: 0, dirCol: 1, dirRow: 0, speed: 95, radius: 11 },
-  { x: 0, y: 0, dirCol: -1, dirRow: 0, speed: 140, radius: 12 },
-  { x: 0, y: 0, dirCol: 0, dirRow: 1, speed: 115, radius: 11 },
+  { x: 0, y: 0, dirCol: 1, dirRow: 0, speed: 95, radius: 11, lane: 0 },
+  { x: 0, y: 0, dirCol: -1, dirRow: 0, speed: 140, radius: 12, lane: 0 },
+  { x: 0, y: 0, dirCol: 0, dirRow: 1, speed: 115, radius: 11, lane: 0 },
+];
+
+const LEVEL3_LANES = [
+  { name: "Upper Lane", minCol: 5, maxCol: 27, minRow: 9, maxRow: 12 },
+  { name: "Lower Lane", minCol: 5, maxCol: 27, minRow: 15, maxRow: 18 },
 ];
 
 // Moving conveyors for Level 2
@@ -262,29 +267,60 @@ function drawGrid(width, height) {
   }
 
   // Highlighted visible grid on the galleon deck
-  const deckX = DECK_BOUNDS.minCol * GRID_SIZE;
-  const deckY = DECK_BOUNDS.minRow * GRID_SIZE;
-  const deckW = (DECK_BOUNDS.maxCol - DECK_BOUNDS.minCol) * GRID_SIZE;
-  const deckH = (DECK_BOUNDS.maxRow - DECK_BOUNDS.minRow) * GRID_SIZE;
+  if (gameState.level === 3) {
+    for (const lane of LEVEL3_LANES) {
+      const lx = lane.minCol * GRID_SIZE;
+      const ly = lane.minRow * GRID_SIZE;
+      const lw = (lane.maxCol - lane.minCol) * GRID_SIZE;
+      const lh = (lane.maxRow - lane.minRow) * GRID_SIZE;
 
-  ctx.fillStyle = "rgba(230, 184, 92, 0.06)";
-  ctx.fillRect(deckX, deckY, deckW, deckH);
+      ctx.fillStyle = "rgba(230, 184, 92, 0.08)";
+      ctx.fillRect(lx, ly, lw, lh);
 
-  ctx.strokeStyle = "rgba(230, 184, 92, 0.35)";
-  ctx.lineWidth = 1.25;
-  for (let c = DECK_BOUNDS.minCol; c <= DECK_BOUNDS.maxCol; c++) {
-    const x = c * GRID_SIZE;
-    ctx.beginPath();
-    ctx.moveTo(x, deckY);
-    ctx.lineTo(x, deckY + deckH);
-    ctx.stroke();
-  }
-  for (let r = DECK_BOUNDS.minRow; r <= DECK_BOUNDS.maxRow; r++) {
-    const y = r * GRID_SIZE;
-    ctx.beginPath();
-    ctx.moveTo(deckX, y);
-    ctx.lineTo(deckX + deckW, y);
-    ctx.stroke();
+      ctx.strokeStyle = "rgba(230, 184, 92, 0.4)";
+      ctx.lineWidth = 1.25;
+      for (let c = lane.minCol; c <= lane.maxCol; c++) {
+        ctx.beginPath();
+        ctx.moveTo(c * GRID_SIZE, ly);
+        ctx.lineTo(c * GRID_SIZE, ly + lh);
+        ctx.stroke();
+      }
+      for (let r = lane.minRow; r <= lane.maxRow; r++) {
+        ctx.beginPath();
+        ctx.moveTo(lx, r * GRID_SIZE);
+        ctx.lineTo(lx + lw, r * GRID_SIZE);
+        ctx.stroke();
+      }
+    }
+
+    // Central timber bulkhead separating the two lanes
+    ctx.fillStyle = "rgba(20, 14, 10, 0.72)";
+    ctx.fillRect(5 * GRID_SIZE, 12 * GRID_SIZE, 22 * GRID_SIZE, 3 * GRID_SIZE);
+  } else {
+    const deckX = DECK_BOUNDS.minCol * GRID_SIZE;
+    const deckY = DECK_BOUNDS.minRow * GRID_SIZE;
+    const deckW = (DECK_BOUNDS.maxCol - DECK_BOUNDS.minCol) * GRID_SIZE;
+    const deckH = (DECK_BOUNDS.maxRow - DECK_BOUNDS.minRow) * GRID_SIZE;
+
+    ctx.fillStyle = "rgba(230, 184, 92, 0.06)";
+    ctx.fillRect(deckX, deckY, deckW, deckH);
+
+    ctx.strokeStyle = "rgba(230, 184, 92, 0.35)";
+    ctx.lineWidth = 1.25;
+    for (let c = DECK_BOUNDS.minCol; c <= DECK_BOUNDS.maxCol; c++) {
+      const x = c * GRID_SIZE;
+      ctx.beginPath();
+      ctx.moveTo(x, deckY);
+      ctx.lineTo(x, deckY + deckH);
+      ctx.stroke();
+    }
+    for (let r = DECK_BOUNDS.minRow; r <= DECK_BOUNDS.maxRow; r++) {
+      const y = r * GRID_SIZE;
+      ctx.beginPath();
+      ctx.moveTo(deckX, y);
+      ctx.lineTo(deckX + deckW, y);
+      ctx.stroke();
+    }
   }
 
   ctx.restore();
@@ -433,7 +469,7 @@ function drawBoundaryWheels() {
 }
 
 function drawBallastObstacles() {
-  if (gameState.level !== 2) return;
+  if (gameState.level < 2) return;
 
   for (const obs of ballastObstacles) {
     ctx.save();
@@ -713,14 +749,15 @@ function updateBoundaryWheels(dt) {
 }
 
 function updateBallastObstacles(dt) {
-  if (gameState.mode !== "playing" || gameState.level !== 2) return;
-
-  const minX = DECK_BOUNDS.minCol * GRID_SIZE;
-  const maxX = DECK_BOUNDS.maxCol * GRID_SIZE;
-  const minY = DECK_BOUNDS.minRow * GRID_SIZE;
-  const maxY = DECK_BOUNDS.maxRow * GRID_SIZE;
+  if (gameState.mode !== "playing" || gameState.level < 2) return;
 
   for (const obs of ballastObstacles) {
+    const bounds = gameState.level === 3 ? LEVEL3_LANES[obs.lane] : DECK_BOUNDS;
+    const minX = bounds.minCol * GRID_SIZE;
+    const maxX = bounds.maxCol * GRID_SIZE;
+    const minY = bounds.minRow * GRID_SIZE;
+    const maxY = bounds.maxRow * GRID_SIZE;
+
     obs.x += obs.dirCol * obs.speed * dt;
     obs.y += obs.dirRow * obs.speed * dt;
 
@@ -873,10 +910,41 @@ function startLevel(levelNumber) {
   if (levelNumber === 2) {
     ballastObstacles[0].x = (DECK_BOUNDS.minCol + 3) * GRID_SIZE;
     ballastObstacles[0].y = (DECK_BOUNDS.minRow + 2) * GRID_SIZE;
+    ballastObstacles[0].speed = 95;
+    ballastObstacles[0].lane = 0;
+
     ballastObstacles[1].x = (DECK_BOUNDS.maxCol - 3) * GRID_SIZE;
     ballastObstacles[1].y = (DECK_BOUNDS.minRow + 5) * GRID_SIZE;
+    ballastObstacles[1].speed = 140;
+    ballastObstacles[1].lane = 0;
+
     ballastObstacles[2].x = (DECK_BOUNDS.minCol + 10) * GRID_SIZE;
     ballastObstacles[2].y = (DECK_BOUNDS.minRow + 1) * GRID_SIZE;
+    ballastObstacles[2].speed = 115;
+    ballastObstacles[2].lane = 0;
+  } else if (levelNumber === 3) {
+    // Upper lane obstacles
+    ballastObstacles[0].x = (LEVEL3_LANES[0].minCol + 4) * GRID_SIZE;
+    ballastObstacles[0].y = (LEVEL3_LANES[0].minRow + 1) * GRID_SIZE;
+    ballastObstacles[0].dirCol = 1;
+    ballastObstacles[0].dirRow = 0;
+    ballastObstacles[0].speed = 130;
+    ballastObstacles[0].lane = 0;
+
+    // Lower lane obstacles
+    ballastObstacles[1].x = (LEVEL3_LANES[1].maxCol - 4) * GRID_SIZE;
+    ballastObstacles[1].y = (LEVEL3_LANES[1].minRow + 1) * GRID_SIZE;
+    ballastObstacles[1].dirCol = -1;
+    ballastObstacles[1].dirRow = 0;
+    ballastObstacles[1].speed = 155;
+    ballastObstacles[1].lane = 1;
+
+    ballastObstacles[2].x = (LEVEL3_LANES[1].minCol + 9) * GRID_SIZE;
+    ballastObstacles[2].y = (LEVEL3_LANES[1].minRow + 2) * GRID_SIZE;
+    ballastObstacles[2].dirCol = 0;
+    ballastObstacles[2].dirRow = 1;
+    ballastObstacles[2].speed = 110;
+    ballastObstacles[2].lane = 1;
   }
 
   startOverlay.classList.add("hidden");
