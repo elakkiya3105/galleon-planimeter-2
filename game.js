@@ -67,6 +67,13 @@ const ballastObstacles = [
   { x: 0, y: 0, dirCol: 0, dirRow: 1, speed: 115, radius: 11 },
 ];
 
+// Moving conveyors for Level 2
+const conveyors = [
+  { minCol: 8, maxCol: 14, row: 11, dir: 1, speed: 55, phase: 0, activations: 0, activeWheels: new Set() },
+  { minCol: 12, maxCol: 20, row: 13, dir: -1, speed: 55, phase: 0, activations: 0, activeWheels: new Set() },
+  { minCol: 16, maxCol: 24, row: 15, dir: 1, speed: 55, phase: 0, activations: 0, activeWheels: new Set() },
+];
+
 const keysPressed = new Set();
 let lastTimestamp = 0;
 let warningBannerTimer = 0;
@@ -342,6 +349,45 @@ function drawCompletedLoops() {
   ctx.restore();
 }
 
+function drawConveyors() {
+  if (gameState.level !== 2) return;
+
+  for (const conv of conveyors) {
+    const x1 = conv.minCol * GRID_SIZE;
+    const x2 = conv.maxCol * GRID_SIZE;
+    const y = conv.row * GRID_SIZE;
+
+    ctx.save();
+    // Conveyor belt track
+    ctx.fillStyle = "rgba(230, 184, 92, 0.14)";
+    ctx.strokeStyle = "rgba(230, 184, 92, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(x1, y - 9, x2 - x1, 18);
+    ctx.strokeRect(x1, y - 9, x2 - x1, 18);
+
+    // Animated directional chevrons
+    ctx.strokeStyle = "#ffd984";
+    ctx.lineWidth = 1.8;
+    const spacing = 24;
+    const offset = ((conv.phase % spacing) + spacing) % spacing;
+
+    for (let x = x1 + offset; x < x2 - 8; x += spacing) {
+      ctx.beginPath();
+      if (conv.dir > 0) {
+        ctx.moveTo(x - 4, y - 4);
+        ctx.lineTo(x + 2, y);
+        ctx.lineTo(x - 4, y + 4);
+      } else {
+        ctx.moveTo(x + 4, y - 4);
+        ctx.lineTo(x - 2, y);
+        ctx.lineTo(x + 4, y + 4);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
 function drawBoundaryWheels() {
   for (const wheel of boundaryWheels) {
     ctx.save();
@@ -569,6 +615,39 @@ function updatePlayer(dt) {
   stepTowardGridTarget(dt);
 }
 
+function updateConveyors(dt) {
+  if (gameState.mode !== "playing" || gameState.level !== 2) return;
+
+  for (let i = 0; i < conveyors.length; i++) {
+    const conv = conveyors[i];
+    conv.phase += conv.dir * conv.speed * dt;
+
+    const x1 = conv.minCol * GRID_SIZE;
+    const x2 = conv.maxCol * GRID_SIZE;
+    const y = conv.row * GRID_SIZE;
+
+    for (let wIdx = 0; wIdx < boundaryWheels.length; wIdx++) {
+      const wheel = boundaryWheels[wIdx];
+      const onBelt = wheel.x >= x1 && wheel.x <= x2 && Math.abs(wheel.y - y) < GRID_SIZE * 0.6;
+
+      if (onBelt) {
+        if (!conv.activeWheels.has(wIdx)) {
+          conv.activeWheels.add(wIdx);
+          conv.activations += 1;
+
+          // Reverse adjacent conveyor directions after every third activation
+          if (conv.activations % 3 === 0) {
+            if (i - 1 >= 0) conveyors[i - 1].dir *= -1;
+            if (i + 1 < conveyors.length) conveyors[i + 1].dir *= -1;
+          }
+        }
+      } else {
+        conv.activeWheels.delete(wIdx);
+      }
+    }
+  }
+}
+
 function updateBoundaryWheels(dt) {
   if (gameState.mode !== "playing") return;
 
@@ -578,7 +657,19 @@ function updateBoundaryWheels(dt) {
   const maxY = DECK_BOUNDS.maxRow * GRID_SIZE;
 
   for (const wheel of boundaryWheels) {
-    wheel.x += wheel.dirCol * wheel.speed * dt;
+    let conveyorPushX = 0;
+    if (gameState.level === 2) {
+      for (const conv of conveyors) {
+        const x1 = conv.minCol * GRID_SIZE;
+        const x2 = conv.maxCol * GRID_SIZE;
+        const y = conv.row * GRID_SIZE;
+        if (wheel.x >= x1 && wheel.x <= x2 && Math.abs(wheel.y - y) < GRID_SIZE * 0.6) {
+          conveyorPushX += conv.dir * conv.speed;
+        }
+      }
+    }
+
+    wheel.x += (wheel.dirCol * wheel.speed + conveyorPushX) * dt;
     wheel.y += wheel.dirRow * wheel.speed * dt;
     wheel.angle += (wheel.dirCol || wheel.dirRow) * 2.5 * dt;
 
@@ -681,6 +772,7 @@ function render() {
   drawCapturedTerritory();
   drawCompletedLoops();
   drawTracedPath();
+  drawConveyors();
   drawBoundaryWheels();
   drawBallastObstacles();
   drawPlayer();
@@ -692,6 +784,7 @@ function gameLoop(timestamp) {
   lastTimestamp = timestamp;
 
   updatePlayer(dt);
+  updateConveyors(dt);
   updateBoundaryWheels(dt);
   updateBallastObstacles(dt);
   render();
