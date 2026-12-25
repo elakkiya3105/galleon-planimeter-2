@@ -102,6 +102,18 @@ const LEVEL4_BARRIERS = [
   { minCol: 7, maxCol: 16, minRow: 16, maxRow: 17 },
 ];
 
+// Rotating gears and timed moving barriers for Level 4
+const level4Gears = [
+  { col: 15, row: 11, radius: 14, angle: 0, speed: 2.2 },
+  { col: 9, row: 14, radius: 14, angle: 0, speed: -2.8 },
+  { col: 23, row: 14, radius: 14, angle: 0, speed: 2.5 },
+];
+
+const level4TimedBarriers = [
+  { minCol: 14, maxCol: 17, minRow: 12, maxRow: 13, period: 3.2, timer: 0, isClosed: true },
+  { minCol: 16, maxCol: 19, minRow: 15, maxRow: 16, period: 4.5, timer: 1.5, isClosed: false },
+];
+
 // Moving conveyors for Level 2
 const conveyors = [
   { minCol: 8, maxCol: 14, row: 11, dir: 1, speed: 55, phase: 0, activations: 0, activeWheels: new Set() },
@@ -362,13 +374,70 @@ function drawLevel4Maze() {
     ctx.fillRect(x, y, w, h);
     ctx.strokeRect(x, y, w, h);
   }
+
+  // Timed moving barriers
+  for (const tb of level4TimedBarriers) {
+    const x = tb.minCol * GRID_SIZE;
+    const y = tb.minRow * GRID_SIZE;
+    const w = (tb.maxCol - tb.minCol) * GRID_SIZE;
+    const h = (tb.maxRow - tb.minRow) * GRID_SIZE;
+
+    if (tb.isClosed) {
+      ctx.fillStyle = "rgba(200, 70, 70, 0.75)";
+      ctx.strokeStyle = "#ffd984";
+      ctx.lineWidth = 2;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeRect(x, y, w, h);
+    } else {
+      ctx.strokeStyle = "rgba(79, 209, 197, 0.35)";
+      ctx.setLineDash([4, 4]);
+      ctx.strokeRect(x, y, w, h);
+      ctx.setLineDash([]);
+    }
+  }
+
+  // Rotating gears
+  for (const gear of level4Gears) {
+    const gx = gear.col * GRID_SIZE;
+    const gy = gear.row * GRID_SIZE;
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.rotate(gear.angle);
+
+    ctx.fillStyle = "#b8893a";
+    ctx.strokeStyle = "#ffd984";
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.fillRect(-3, -gear.radius - 4, 6, 6);
+      ctx.restore();
+    }
+
+    ctx.beginPath();
+    ctx.arc(0, 0, gear.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#1c262e";
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.restore();
 }
 
 function isBlockedByMazeBarrier(col, row) {
   if (gameState.level !== 4) return false;
-  return LEVEL4_BARRIERS.some(
+  const staticBlocked = LEVEL4_BARRIERS.some(
     (b) => col > b.minCol && col < b.maxCol && row > b.minRow && row < b.maxRow
+  );
+  if (staticBlocked) return true;
+
+  return level4TimedBarriers.some(
+    (tb) => tb.isClosed && col > tb.minCol && col < tb.maxCol && row > tb.minRow && row < tb.maxRow
   );
 }
 
@@ -938,6 +1007,33 @@ function updateTimer(dt) {
   }
 }
 
+function updateLevel4Obstacles(dt) {
+  if (gameState.mode !== "playing" || gameState.level !== 4) return;
+
+  for (const tb of level4TimedBarriers) {
+    tb.timer += dt;
+    if (tb.timer >= tb.period) {
+      tb.timer = 0;
+      tb.isClosed = !tb.isClosed;
+    }
+  }
+
+  for (const gear of level4Gears) {
+    gear.angle += gear.speed * dt;
+    const gx = gear.col * GRID_SIZE;
+    const gy = gear.row * GRID_SIZE;
+    if (Math.hypot(player.x - gx, player.y - gy) < player.radius + gear.radius) {
+      tracedPath.length = 0;
+      tracedPath.push({ col: player.col, row: player.row });
+      player.targetCol = player.col;
+      player.targetRow = player.row;
+      warningBannerText = "Hit rotating gear! Trace reset — avoid gears";
+      warningBannerTimer = 2.0;
+      statusText.textContent = "Hit rotating gear! Trace reset";
+    }
+  }
+}
+
 function gameLoop(timestamp) {
   const dt = lastTimestamp ? Math.min((timestamp - lastTimestamp) / 1000, 0.05) : 0;
   lastTimestamp = timestamp;
@@ -947,6 +1043,7 @@ function gameLoop(timestamp) {
   updateConveyors(dt);
   updateBoundaryWheels(dt);
   updateBallastObstacles(dt);
+  updateLevel4Obstacles(dt);
   render();
 
   requestAnimationFrame(gameLoop);
