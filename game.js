@@ -14,6 +14,18 @@ const gameState = {
   level: 1,
 };
 
+const player = {
+  x: canvas.width * 0.5,
+  y: canvas.height - 135,
+  targetX: null,
+  targetY: null,
+  radius: 11,
+  speed: 280,
+};
+
+const keysPressed = new Set();
+let lastTimestamp = 0;
+
 function drawOceanBackground(width, height) {
   const oceanGrad = ctx.createLinearGradient(0, 0, 0, height);
   oceanGrad.addColorStop(0, "#0b3554");
@@ -174,6 +186,83 @@ function drawGrid(width, height) {
   ctx.restore();
 }
 
+function drawPlayer() {
+  ctx.save();
+  ctx.translate(player.x, player.y);
+
+  // Outer glow ring
+  ctx.strokeStyle = "rgba(79, 209, 197, 0.9)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Crosshair ticks
+  ctx.strokeStyle = "rgba(255, 217, 132, 0.95)";
+  ctx.lineWidth = 1.5;
+  const tick = player.radius + 5;
+  ctx.beginPath();
+  ctx.moveTo(-tick, 0);
+  ctx.lineTo(-player.radius + 3, 0);
+  ctx.moveTo(player.radius - 3, 0);
+  ctx.lineTo(tick, 0);
+  ctx.moveTo(0, -tick);
+  ctx.lineTo(0, -player.radius + 3);
+  ctx.moveTo(0, player.radius - 3);
+  ctx.lineTo(0, tick);
+  ctx.stroke();
+
+  // Center dot
+  ctx.fillStyle = "#ffd984";
+  ctx.beginPath();
+  ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function clampPlayerToCanvas() {
+  player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
+  player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
+}
+
+function updatePlayer(dt) {
+  if (gameState.mode !== "playing") return;
+
+  let dx = 0;
+  let dy = 0;
+
+  if (keysPressed.has("ArrowLeft")) dx -= 1;
+  if (keysPressed.has("ArrowRight")) dx += 1;
+  if (keysPressed.has("ArrowUp")) dy -= 1;
+  if (keysPressed.has("ArrowDown")) dy += 1;
+
+  if (dx !== 0 || dy !== 0) {
+    const len = Math.hypot(dx, dy);
+    player.x += (dx / len) * player.speed * dt;
+    player.y += (dy / len) * player.speed * dt;
+    player.targetX = null;
+    player.targetY = null;
+  } else if (player.targetX !== null && player.targetY !== null) {
+    const toX = player.targetX - player.x;
+    const toY = player.targetY - player.y;
+    const dist = Math.hypot(toX, toY);
+
+    if (dist > 1) {
+      const step = Math.min(dist, player.speed * 1.4 * dt);
+      player.x += (toX / dist) * step;
+      player.y += (toY / dist) * step;
+    } else {
+      player.x = player.targetX;
+      player.y = player.targetY;
+      player.targetX = null;
+      player.targetY = null;
+    }
+  }
+
+  clampPlayerToCanvas();
+}
+
 function render() {
   const { width, height } = canvas;
   ctx.clearRect(0, 0, width, height);
@@ -182,6 +271,17 @@ function render() {
   drawSeabed(width, height);
   drawSunkenShip(width, height);
   drawGrid(width, height);
+  drawPlayer();
+}
+
+function gameLoop(timestamp) {
+  const dt = lastTimestamp ? Math.min((timestamp - lastTimestamp) / 1000, 0.05) : 0;
+  lastTimestamp = timestamp;
+
+  updatePlayer(dt);
+  render();
+
+  requestAnimationFrame(gameLoop);
 }
 
 function startLevel(levelNumber) {
@@ -191,14 +291,31 @@ function startLevel(levelNumber) {
   startOverlay.classList.add("hidden");
   hud.classList.remove("hidden");
   levelDisplay.textContent = `Level ${levelNumber}`;
-  statusText.textContent = "Level 1 active — Ready to trace";
-
-  render();
+  statusText.textContent = "Use Arrow Keys or Mouse to move";
 }
+
+window.addEventListener("keydown", (e) => {
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+    if (gameState.mode === "playing") {
+      e.preventDefault();
+    }
+    keysPressed.add(e.key);
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  keysPressed.delete(e.key);
+});
+
+canvas.addEventListener("mousemove", (e) => {
+  if (gameState.mode !== "playing") return;
+  const rect = canvas.getBoundingClientRect();
+  player.targetX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+  player.targetY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+});
 
 startButton.addEventListener("click", () => {
   startLevel(1);
 });
 
-// Initial render on load
-render();
+requestAnimationFrame(gameLoop);
