@@ -44,6 +44,13 @@ const LEVELS = {
     timeLimit: 60,
     shipVariant: 2,
   },
+  5: {
+    gridSize: 30,
+    deckBounds: { minCol: 5, maxCol: 27, minRow: 9, maxRow: 18 },
+    targetArea: 40,
+    timeLimit: 75,
+    shipVariant: 2,
+  },
 };
 
 let GRID_SIZE = LEVELS[1].gridSize;
@@ -732,7 +739,7 @@ function captureEnclosedTerritory(loopStartIndex) {
         ? `You measured the exact target area of ${TARGET_AREA} cells within the time limit!`
         : `You measured the exact target area of ${TARGET_AREA} cells on the galleon deck.`;
 
-    if (gameState.level < 4) {
+    if (gameState.level < 5) {
       nextLevelButton.textContent = `Start Level ${gameState.level + 1}`;
       nextLevelButton.dataset.nextLevel = String(gameState.level + 1);
       nextLevelButton.style.display = "inline-block";
