@@ -757,9 +757,12 @@ function captureEnclosedTerritory(loopStartIndex) {
   if (levelCompleted) {
     gameState.mode = "completed";
     statusText.textContent = `Level ${gameState.level} Completed!`;
-    completeTitle.textContent = `Level ${gameState.level} Completed!`;
+    completeTitle.textContent =
+      gameState.level === 5 ? "Level 5 Completed! Victory!" : `Level ${gameState.level} Completed!`;
     completeSummary.textContent =
-      gameState.level === 3
+      gameState.level === 5
+        ? "You conquered the final galleon deck and enclosed all 3 target territories!"
+        : gameState.level === 3
         ? `You measured both lane territories (${LEVEL3_LANES[0].targetArea} & ${LEVEL3_LANES[1].targetArea} cells) within the time limit!`
         : gameState.timeRemaining !== null
         ? `You measured the exact target area of ${TARGET_AREA} cells within the time limit!`
@@ -941,8 +944,16 @@ function updateBallastObstacles(dt) {
     const maxX = bounds.maxCol * GRID_SIZE;
     const minY = bounds.minRow * GRID_SIZE;
     const maxY = bounds.maxRow * GRID_SIZE;
+    const completedZones =
+      gameState.level === 5
+        ? LEVEL5_ZONES.filter((z, idx) => gameState.zoneCaptured[idx].size === z.targetArea).length
+        : 0;
     const speedBoost =
-      gameState.level === 5 ? 1.6 : gameState.level === 4 && lowTimeTriggered ? 1.45 : 1;
+      gameState.level === 5
+        ? 1.6 + completedZones * 0.25
+        : gameState.level === 4 && lowTimeTriggered
+        ? 1.45
+        : 1;
 
     obs.x += obs.dirCol * obs.speed * speedBoost * dt;
     obs.y += obs.dirRow * obs.speed * speedBoost * dt;
@@ -1066,7 +1077,11 @@ function updateLevel4Obstacles(dt) {
     }
   }
 
-  const gearBoost = gameState.level === 5 ? 1.5 : 1;
+  const completedZones =
+    gameState.level === 5
+      ? LEVEL5_ZONES.filter((z, idx) => gameState.zoneCaptured[idx].size === z.targetArea).length
+      : 0;
+  const gearBoost = gameState.level === 5 ? 1.5 + completedZones * 0.25 : 1;
   for (const gear of level4Gears) {
     gear.angle += gear.speed * gearBoost * dt;
     const gx = gear.col * GRID_SIZE;
