@@ -737,6 +737,14 @@ function captureEnclosedTerritory(loopStartIndex) {
     currentAreaDisplay.textContent = `Current: Upper ${upperCount}/${upperTarget} | Lower ${lowerCount}/${lowerTarget}`;
     levelCompleted = upperCount === upperTarget && lowerCount === lowerTarget;
   } else if (gameState.level === 5) {
+    gameState.activations += 1;
+    if (gameState.activations % 3 === 0) {
+      conveyors[0].dir *= -1;
+      conveyors[2].dir *= -1;
+      warningBannerText = "Conveyor Direction Reversed!";
+      warningBannerTimer = 2.2;
+      statusText.textContent = "Conveyor direction reversed!";
+    }
     const counts = gameState.zoneCaptured.map((s) => s.size);
     const targets = LEVEL5_ZONES.map((z) => z.targetArea);
     currentAreaDisplay.textContent = `Current: ${counts[0]}/${targets[0]} | ${counts[1]}/${targets[1]} | ${counts[2]}/${targets[2]}`;
@@ -933,7 +941,8 @@ function updateBallastObstacles(dt) {
     const maxX = bounds.maxCol * GRID_SIZE;
     const minY = bounds.minRow * GRID_SIZE;
     const maxY = bounds.maxRow * GRID_SIZE;
-    const speedBoost = gameState.level === 4 && lowTimeTriggered ? 1.45 : 1;
+    const speedBoost =
+      gameState.level === 5 ? 1.6 : gameState.level === 4 && lowTimeTriggered ? 1.45 : 1;
 
     obs.x += obs.dirCol * obs.speed * speedBoost * dt;
     obs.y += obs.dirRow * obs.speed * speedBoost * dt;
@@ -1057,8 +1066,9 @@ function updateLevel4Obstacles(dt) {
     }
   }
 
+  const gearBoost = gameState.level === 5 ? 1.5 : 1;
   for (const gear of level4Gears) {
-    gear.angle += gear.speed * dt;
+    gear.angle += gear.speed * gearBoost * dt;
     const gx = gear.col * GRID_SIZE;
     const gy = gear.row * GRID_SIZE;
     if (Math.hypot(player.x - gx, player.y - gy) < player.radius + gear.radius) {
