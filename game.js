@@ -143,6 +143,58 @@ let warningBannerTimer = 0;
 let warningBannerText = "Ballast Collision! Tracing path reset — Try again";
 let lowTimeTriggered = false;
 
+// Lightweight Web Audio API sound effects
+let audioCtx = null;
+function playSound(type) {
+  try {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+
+    if (type === "capture") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.14);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    } else if (type === "hit") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(75, now + 0.18);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    } else if (type === "win") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.08);
+      osc.frequency.setValueAtTime(783.99, now + 0.16);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      osc.start(now);
+      osc.stop(now + 0.35);
+    } else if (type === "reverse") {
+      osc.type = "square";
+      osc.frequency.setValueAtTime(320, now);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      osc.start(now);
+      osc.stop(now + 0.1);
+    }
+  } catch {
+    // Ignore audio errors if blocked by browser autoplay policy
+  }
+}
+
 function drawOceanBackground(width, height) {
   const oceanGrad = ctx.createLinearGradient(0, 0, 0, height);
   oceanGrad.addColorStop(0, "#0b3554");
@@ -730,6 +782,7 @@ function captureEnclosedTerritory(loopStartIndex) {
       warningBannerText = "Conveyor Direction Reversed!";
       warningBannerTimer = 2.2;
       statusText.textContent = "Conveyor direction reversed!";
+      playSound("reverse");
     }
 
     const upperCount = gameState.laneCaptured[0].size;
@@ -746,6 +799,7 @@ function captureEnclosedTerritory(loopStartIndex) {
       warningBannerText = "Conveyor Direction Reversed!";
       warningBannerTimer = 2.2;
       statusText.textContent = "Conveyor direction reversed!";
+      playSound("reverse");
     }
     const counts = gameState.zoneCaptured.map((s) => s.size);
     const targets = LEVEL5_ZONES.map((z) => z.targetArea);
@@ -758,6 +812,7 @@ function captureEnclosedTerritory(loopStartIndex) {
 
   if (levelCompleted) {
     gameState.mode = "completed";
+    playSound("win");
     statusText.textContent = `Level ${gameState.level} Completed!`;
     completeTitle.textContent =
       gameState.level === 5 ? "Victory! All 5 Levels Completed!" : `Level ${gameState.level} Completed!`;
@@ -781,6 +836,7 @@ function captureEnclosedTerritory(loopStartIndex) {
     }
     levelCompleteOverlay.classList.remove("hidden");
   } else {
+    playSound("capture");
     statusText.textContent =
       newlyCaptured > 0
         ? `Boundary completed! +${newlyCaptured} cells`
@@ -988,6 +1044,7 @@ function updateBallastObstacles(dt) {
       warningBannerText = "Ballast Collision! Tracing path reset — Try again";
       warningBannerTimer = 2.2;
       statusText.textContent = "Hit ballast! Trace reset — try again";
+      playSound("hit");
     }
   }
 
@@ -1209,6 +1266,7 @@ function startLevel(levelNumber) {
 
   startOverlay.classList.add("hidden");
   levelCompleteOverlay.classList.add("hidden");
+  playAgainButton.classList.add("hidden");
   hud.classList.remove("hidden");
   levelDisplay.textContent = `Level ${levelNumber}`;
   if (levelNumber === 3) {
