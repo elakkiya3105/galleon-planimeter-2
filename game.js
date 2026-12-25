@@ -8,21 +8,35 @@ const levelDisplay = document.getElementById("levelDisplay");
 const statusText = document.getElementById("statusText");
 
 const GRID_SIZE = 40;
+const COLS = canvas.width / GRID_SIZE; // 24
+const ROWS = canvas.height / GRID_SIZE; // 15
+
+// Equal-sized cell bounds covering the galleon deck
+const DECK_BOUNDS = {
+  minCol: 6,
+  maxCol: 18,
+  minRow: 9,
+  maxRow: 13,
+};
 
 const gameState = {
   mode: "title", // "title" | "playing"
   level: 1,
+  capturedCells: new Set(), // "col,row" keys
 };
 
 const player = {
-  x: canvas.width * 0.5,
-  y: canvas.height - 135,
-  targetX: null,
-  targetY: null,
-  radius: 11,
-  speed: 280,
+  col: 12,
+  row: 11,
+  x: 12 * GRID_SIZE,
+  y: 11 * GRID_SIZE,
+  targetCol: 12,
+  targetRow: 11,
+  radius: 10,
+  speed: 260,
 };
 
+const tracedPath = [{ col: player.col, row: player.row }];
 const keysPressed = new Set();
 let lastTimestamp = 0;
 
@@ -163,10 +177,11 @@ function drawSunkenShip(width, height) {
 function drawGrid(width, height) {
   ctx.save();
 
+  // Full-canvas equal-sized cell grid
   for (let x = 0; x <= width; x += GRID_SIZE) {
     const isMajor = x % (GRID_SIZE * 4) === 0;
-    ctx.strokeStyle = isMajor ? "rgba(79, 209, 197, 0.24)" : "rgba(79, 209, 197, 0.1)";
-    ctx.lineWidth = isMajor ? 1.2 : 0.75;
+    ctx.strokeStyle = isMajor ? "rgba(79, 209, 197, 0.18)" : "rgba(79, 209, 197, 0.08)";
+    ctx.lineWidth = isMajor ? 1.1 : 0.75;
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, height);
@@ -175,12 +190,84 @@ function drawGrid(width, height) {
 
   for (let y = 0; y <= height; y += GRID_SIZE) {
     const isMajor = y % (GRID_SIZE * 4) === 0;
-    ctx.strokeStyle = isMajor ? "rgba(79, 209, 197, 0.24)" : "rgba(79, 209, 197, 0.1)";
-    ctx.lineWidth = isMajor ? 1.2 : 0.75;
+    ctx.strokeStyle = isMajor ? "rgba(79, 209, 197, 0.18)" : "rgba(79, 209, 197, 0.08)";
+    ctx.lineWidth = isMajor ? 1.1 : 0.75;
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(width, y);
     ctx.stroke();
+  }
+
+  // Highlighted visible grid on the galleon deck
+  const deckX = DECK_BOUNDS.minCol * GRID_SIZE;
+  const deckY = DECK_BOUNDS.minRow * GRID_SIZE;
+  const deckW = (DECK_BOUNDS.maxCol - DECK_BOUNDS.minCol) * GRID_SIZE;
+  const deckH = (DECK_BOUNDS.maxRow - DECK_BOUNDS.minRow) * GRID_SIZE;
+
+  ctx.fillStyle = "rgba(230, 184, 92, 0.06)";
+  ctx.fillRect(deckX, deckY, deckW, deckH);
+
+  ctx.strokeStyle = "rgba(230, 184, 92, 0.35)";
+  ctx.lineWidth = 1.25;
+  for (let c = DECK_BOUNDS.minCol; c <= DECK_BOUNDS.maxCol; c++) {
+    const x = c * GRID_SIZE;
+    ctx.beginPath();
+    ctx.moveTo(x, deckY);
+    ctx.lineTo(x, deckY + deckH);
+    ctx.stroke();
+  }
+  for (let r = DECK_BOUNDS.minRow; r <= DECK_BOUNDS.maxRow; r++) {
+    const y = r * GRID_SIZE;
+    ctx.beginPath();
+    ctx.moveTo(deckX, y);
+    ctx.lineTo(deckX + deckW, y);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawCapturedTerritory() {
+  if (gameState.capturedCells.size === 0) return;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(79, 209, 197, 0.28)";
+  ctx.strokeStyle = "rgba(79, 209, 197, 0.65)";
+  ctx.lineWidth = 1;
+
+  for (const key of gameState.capturedCells) {
+    const [col, row] = key.split(",").map(Number);
+    const x = col * GRID_SIZE;
+    const y = row * GRID_SIZE;
+    ctx.fillRect(x + 1, y + 1, GRID_SIZE - 2, GRID_SIZE - 2);
+    ctx.strokeRect(x + 1, y + 1, GRID_SIZE - 2, GRID_SIZE - 2);
+  }
+  ctx.restore();
+}
+
+function drawTracedPath() {
+  if (tracedPath.length === 0) return;
+
+  ctx.save();
+  ctx.strokeStyle = "#ffd984";
+  ctx.lineWidth = 3;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+
+  ctx.beginPath();
+  ctx.moveTo(tracedPath[0].col * GRID_SIZE, tracedPath[0].row * GRID_SIZE);
+  for (let i = 1; i < tracedPath.length; i++) {
+    ctx.lineTo(tracedPath[i].col * GRID_SIZE, tracedPath[i].row * GRID_SIZE);
+  }
+  ctx.lineTo(player.x, player.y);
+  ctx.stroke();
+
+  // Draw vertex nodes along the traced boundary
+  ctx.fillStyle = "#4fd1c5";
+  for (const pt of tracedPath) {
+    ctx.beginPath();
+    ctx.arc(pt.col * GRID_SIZE, pt.row * GRID_SIZE, 3.5, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   ctx.restore();
@@ -221,46 +308,121 @@ function drawPlayer() {
   ctx.restore();
 }
 
-function clampPlayerToCanvas() {
-  player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
-  player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
+function clampGridCoord(col, row) {
+  return {
+    col: Math.max(0, Math.min(COLS, col)),
+    row: Math.max(0, Math.min(ROWS, row)),
+  };
+}
+
+function isPointInPolygon(px, py, polygon) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const xi = polygon[i].col;
+    const yi = polygon[i].row;
+    const xj = polygon[j].col;
+    const yj = polygon[j].row;
+
+    const intersect =
+      yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function captureEnclosedTerritory(loopStartIndex) {
+  const polygon = tracedPath.slice(loopStartIndex);
+  if (polygon.length < 4) return;
+
+  let newlyCaptured = 0;
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      if (isPointInPolygon(c + 0.5, r + 0.5, polygon)) {
+        const key = `${c},${r}`;
+        if (!gameState.capturedCells.has(key)) {
+          gameState.capturedCells.add(key);
+          newlyCaptured++;
+        }
+      }
+    }
+  }
+
+  if (newlyCaptured > 0) {
+    statusText.textContent = `Territory: ${gameState.capturedCells.size} cells captured`;
+  }
+}
+
+function recordGridVertex(col, row) {
+  const last = tracedPath[tracedPath.length - 1];
+  if (last && last.col === col && last.row === row) return;
+
+  const existingIndex = tracedPath.findIndex((pt) => pt.col === col && pt.row === row);
+  if (existingIndex !== -1 && tracedPath.length - existingIndex >= 4) {
+    captureEnclosedTerritory(existingIndex);
+    tracedPath.length = 0;
+    tracedPath.push({ col, row });
+    return;
+  }
+
+  tracedPath.push({ col, row });
+}
+
+function stepTowardGridTarget(dt) {
+  const targetX = player.targetCol * GRID_SIZE;
+  const targetY = player.targetRow * GRID_SIZE;
+  const dx = targetX - player.x;
+  const dy = targetY - player.y;
+
+  // Move strictly along grid lines (horizontal first, then vertical)
+  if (Math.abs(dx) > 0.5) {
+    const step = Math.sign(dx) * Math.min(Math.abs(dx), player.speed * dt);
+    player.x += step;
+  } else {
+    player.x = targetX;
+    if (Math.abs(dy) > 0.5) {
+      const step = Math.sign(dy) * Math.min(Math.abs(dy), player.speed * dt);
+      player.y += step;
+    } else {
+      player.y = targetY;
+    }
+  }
+
+  // Snap and record whenever we reach a grid vertex
+  const atCol = Math.round(player.x / GRID_SIZE);
+  const atRow = Math.round(player.y / GRID_SIZE);
+  if (
+    Math.abs(player.x - atCol * GRID_SIZE) < 0.5 &&
+    Math.abs(player.y - atRow * GRID_SIZE) < 0.5
+  ) {
+    player.col = atCol;
+    player.row = atRow;
+    recordGridVertex(atCol, atRow);
+  }
 }
 
 function updatePlayer(dt) {
   if (gameState.mode !== "playing") return;
 
-  let dx = 0;
-  let dy = 0;
+  const atVertex =
+    Math.abs(player.x - player.col * GRID_SIZE) < 0.5 &&
+    Math.abs(player.y - player.row * GRID_SIZE) < 0.5;
 
-  if (keysPressed.has("ArrowLeft")) dx -= 1;
-  if (keysPressed.has("ArrowRight")) dx += 1;
-  if (keysPressed.has("ArrowUp")) dy -= 1;
-  if (keysPressed.has("ArrowDown")) dy += 1;
+  if (atVertex && player.col === player.targetCol && player.row === player.targetRow) {
+    let dCol = 0;
+    let dRow = 0;
+    if (keysPressed.has("ArrowLeft")) dCol = -1;
+    else if (keysPressed.has("ArrowRight")) dCol = 1;
+    else if (keysPressed.has("ArrowUp")) dRow = -1;
+    else if (keysPressed.has("ArrowDown")) dRow = 1;
 
-  if (dx !== 0 || dy !== 0) {
-    const len = Math.hypot(dx, dy);
-    player.x += (dx / len) * player.speed * dt;
-    player.y += (dy / len) * player.speed * dt;
-    player.targetX = null;
-    player.targetY = null;
-  } else if (player.targetX !== null && player.targetY !== null) {
-    const toX = player.targetX - player.x;
-    const toY = player.targetY - player.y;
-    const dist = Math.hypot(toX, toY);
-
-    if (dist > 1) {
-      const step = Math.min(dist, player.speed * 1.4 * dt);
-      player.x += (toX / dist) * step;
-      player.y += (toY / dist) * step;
-    } else {
-      player.x = player.targetX;
-      player.y = player.targetY;
-      player.targetX = null;
-      player.targetY = null;
+    if (dCol !== 0 || dRow !== 0) {
+      const next = clampGridCoord(player.col + dCol, player.row + dRow);
+      player.targetCol = next.col;
+      player.targetRow = next.row;
     }
   }
 
-  clampPlayerToCanvas();
+  stepTowardGridTarget(dt);
 }
 
 function render() {
@@ -271,6 +433,8 @@ function render() {
   drawSeabed(width, height);
   drawSunkenShip(width, height);
   drawGrid(width, height);
+  drawCapturedTerritory();
+  drawTracedPath();
   drawPlayer();
 }
 
@@ -310,8 +474,14 @@ window.addEventListener("keyup", (e) => {
 canvas.addEventListener("mousemove", (e) => {
   if (gameState.mode !== "playing") return;
   const rect = canvas.getBoundingClientRect();
-  player.targetX = ((e.clientX - rect.left) / rect.width) * canvas.width;
-  player.targetY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+  const mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+  const mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+  const snapped = clampGridCoord(
+    Math.round(mouseX / GRID_SIZE),
+    Math.round(mouseY / GRID_SIZE)
+  );
+  player.targetCol = snapped.col;
+  player.targetRow = snapped.row;
 });
 
 startButton.addEventListener("click", () => {
