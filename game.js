@@ -37,6 +37,14 @@ const player = {
 };
 
 const tracedPath = [{ col: player.col, row: player.row }];
+const completedLoops = [];
+
+// Movable boundary wheels on the galleon deck
+const boundaryWheels = [
+  { col: 8, row: 10, x: 8 * GRID_SIZE, y: 10 * GRID_SIZE, dirCol: 1, dirRow: 0, speed: 75, angle: 0 },
+  { col: 15, row: 12, x: 15 * GRID_SIZE, y: 12 * GRID_SIZE, dirCol: -1, dirRow: 0, speed: 65, angle: 0 },
+];
+
 const keysPressed = new Set();
 let lastTimestamp = 0;
 
@@ -273,6 +281,63 @@ function drawTracedPath() {
   ctx.restore();
 }
 
+function drawCompletedLoops() {
+  if (completedLoops.length === 0) return;
+
+  ctx.save();
+  ctx.strokeStyle = "#4fd1c5";
+  ctx.lineWidth = 3.5;
+  ctx.lineJoin = "round";
+  ctx.shadowColor = "rgba(79, 209, 197, 0.6)";
+  ctx.shadowBlur = 8;
+
+  for (const loop of completedLoops) {
+    if (loop.length < 3) continue;
+    ctx.beginPath();
+    ctx.moveTo(loop[0].col * GRID_SIZE, loop[0].row * GRID_SIZE);
+    for (let i = 1; i < loop.length; i++) {
+      ctx.lineTo(loop[i].col * GRID_SIZE, loop[i].row * GRID_SIZE);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawBoundaryWheels() {
+  for (const wheel of boundaryWheels) {
+    ctx.save();
+    ctx.translate(wheel.x, wheel.y);
+    ctx.rotate(wheel.angle);
+
+    // Outer brass rim
+    ctx.strokeStyle = "#e6b85c";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Spokes
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * 15, Math.sin(a) * 15);
+      ctx.stroke();
+    }
+
+    // Center hub
+    ctx.fillStyle = "#ffd984";
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
 function drawPlayer() {
   ctx.save();
   ctx.translate(player.x, player.y);
@@ -334,6 +399,8 @@ function captureEnclosedTerritory(loopStartIndex) {
   const polygon = tracedPath.slice(loopStartIndex);
   if (polygon.length < 4) return;
 
+  completedLoops.push(polygon.map((pt) => ({ col: pt.col, row: pt.row })));
+
   let newlyCaptured = 0;
   for (let c = 0; c < COLS; c++) {
     for (let r = 0; r < ROWS; r++) {
@@ -347,9 +414,10 @@ function captureEnclosedTerritory(loopStartIndex) {
     }
   }
 
-  if (newlyCaptured > 0) {
-    statusText.textContent = `Territory: ${gameState.capturedCells.size} cells captured`;
-  }
+  statusText.textContent =
+    newlyCaptured > 0
+      ? `Boundary completed! +${newlyCaptured} cells (Total: ${gameState.capturedCells.size})`
+      : `Boundary completed! Total: ${gameState.capturedCells.size} cells`;
 }
 
 function recordGridVertex(col, row) {
@@ -425,6 +493,37 @@ function updatePlayer(dt) {
   stepTowardGridTarget(dt);
 }
 
+function updateBoundaryWheels(dt) {
+  if (gameState.mode !== "playing") return;
+
+  const minX = DECK_BOUNDS.minCol * GRID_SIZE;
+  const maxX = DECK_BOUNDS.maxCol * GRID_SIZE;
+  const minY = DECK_BOUNDS.minRow * GRID_SIZE;
+  const maxY = DECK_BOUNDS.maxRow * GRID_SIZE;
+
+  for (const wheel of boundaryWheels) {
+    wheel.x += wheel.dirCol * wheel.speed * dt;
+    wheel.y += wheel.dirRow * wheel.speed * dt;
+    wheel.angle += (wheel.dirCol || wheel.dirRow) * 2.5 * dt;
+
+    if (wheel.x <= minX) {
+      wheel.x = minX;
+      wheel.dirCol = 1;
+    } else if (wheel.x >= maxX) {
+      wheel.x = maxX;
+      wheel.dirCol = -1;
+    }
+
+    if (wheel.y <= minY) {
+      wheel.y = minY;
+      wheel.dirRow = 1;
+    } else if (wheel.y >= maxY) {
+      wheel.y = maxY;
+      wheel.dirRow = -1;
+    }
+  }
+}
+
 function render() {
   const { width, height } = canvas;
   ctx.clearRect(0, 0, width, height);
@@ -434,7 +533,9 @@ function render() {
   drawSunkenShip(width, height);
   drawGrid(width, height);
   drawCapturedTerritory();
+  drawCompletedLoops();
   drawTracedPath();
+  drawBoundaryWheels();
   drawPlayer();
 }
 
@@ -443,6 +544,7 @@ function gameLoop(timestamp) {
   lastTimestamp = timestamp;
 
   updatePlayer(dt);
+  updateBoundaryWheels(dt);
   render();
 
   requestAnimationFrame(gameLoop);
