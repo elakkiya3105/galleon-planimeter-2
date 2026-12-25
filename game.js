@@ -60,6 +60,13 @@ const boundaryWheels = [
   { col: 15, row: 12, x: 15 * GRID_SIZE, y: 12 * GRID_SIZE, dirCol: -1, dirRow: 0, speed: 65, angle: 0 },
 ];
 
+// Moving ballast obstacles for Level 2 (different speeds)
+const ballastObstacles = [
+  { x: 0, y: 0, dirCol: 1, dirRow: 0, speed: 95, radius: 11 },
+  { x: 0, y: 0, dirCol: -1, dirRow: 0, speed: 140, radius: 12 },
+  { x: 0, y: 0, dirCol: 0, dirRow: 1, speed: 115, radius: 11 },
+];
+
 const keysPressed = new Set();
 let lastTimestamp = 0;
 
@@ -367,6 +374,33 @@ function drawBoundaryWheels() {
   }
 }
 
+function drawBallastObstacles() {
+  if (gameState.level !== 2) return;
+
+  for (const obs of ballastObstacles) {
+    ctx.save();
+    ctx.translate(obs.x, obs.y);
+
+    // Warning aura
+    ctx.strokeStyle = "rgba(255, 107, 107, 0.75)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, obs.radius + 3, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Heavy iron ballast weight
+    const grad = ctx.createRadialGradient(-3, -3, 2, 0, 0, obs.radius);
+    grad.addColorStop(0, "#6c7a89");
+    grad.addColorStop(1, "#1e272e");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, obs.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
 function drawPlayer() {
   ctx.save();
   ctx.translate(player.x, player.y);
@@ -565,6 +599,44 @@ function updateBoundaryWheels(dt) {
   }
 }
 
+function updateBallastObstacles(dt) {
+  if (gameState.mode !== "playing" || gameState.level !== 2) return;
+
+  const minX = DECK_BOUNDS.minCol * GRID_SIZE;
+  const maxX = DECK_BOUNDS.maxCol * GRID_SIZE;
+  const minY = DECK_BOUNDS.minRow * GRID_SIZE;
+  const maxY = DECK_BOUNDS.maxRow * GRID_SIZE;
+
+  for (const obs of ballastObstacles) {
+    obs.x += obs.dirCol * obs.speed * dt;
+    obs.y += obs.dirRow * obs.speed * dt;
+
+    if (obs.x <= minX) {
+      obs.x = minX;
+      obs.dirCol = 1;
+    } else if (obs.x >= maxX) {
+      obs.x = maxX;
+      obs.dirCol = -1;
+    }
+
+    if (obs.y <= minY) {
+      obs.y = minY;
+      obs.dirRow = 1;
+    } else if (obs.y >= maxY) {
+      obs.y = maxY;
+      obs.dirRow = -1;
+    }
+
+    // Check collision with player while tracing
+    const dist = Math.hypot(player.x - obs.x, player.y - obs.y);
+    if (dist < player.radius + obs.radius) {
+      tracedPath.length = 0;
+      tracedPath.push({ col: player.col, row: player.row });
+      statusText.textContent = "Hit ballast! Trace reset — avoid moving weights";
+    }
+  }
+}
+
 function render() {
   const { width, height } = canvas;
   ctx.clearRect(0, 0, width, height);
@@ -577,6 +649,7 @@ function render() {
   drawCompletedLoops();
   drawTracedPath();
   drawBoundaryWheels();
+  drawBallastObstacles();
   drawPlayer();
 }
 
@@ -586,6 +659,7 @@ function gameLoop(timestamp) {
 
   updatePlayer(dt);
   updateBoundaryWheels(dt);
+  updateBallastObstacles(dt);
   render();
 
   requestAnimationFrame(gameLoop);
@@ -620,6 +694,15 @@ function startLevel(levelNumber) {
   boundaryWheels[0].y = (DECK_BOUNDS.minRow + 1) * GRID_SIZE;
   boundaryWheels[1].x = (DECK_BOUNDS.maxCol - 2) * GRID_SIZE;
   boundaryWheels[1].y = (DECK_BOUNDS.maxRow - 1) * GRID_SIZE;
+
+  if (levelNumber === 2) {
+    ballastObstacles[0].x = (DECK_BOUNDS.minCol + 3) * GRID_SIZE;
+    ballastObstacles[0].y = (DECK_BOUNDS.minRow + 2) * GRID_SIZE;
+    ballastObstacles[1].x = (DECK_BOUNDS.maxCol - 3) * GRID_SIZE;
+    ballastObstacles[1].y = (DECK_BOUNDS.minRow + 5) * GRID_SIZE;
+    ballastObstacles[2].x = (DECK_BOUNDS.minCol + 10) * GRID_SIZE;
+    ballastObstacles[2].y = (DECK_BOUNDS.minRow + 1) * GRID_SIZE;
+  }
 
   startOverlay.classList.add("hidden");
   levelCompleteOverlay.classList.add("hidden");
