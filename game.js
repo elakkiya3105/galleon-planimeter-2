@@ -11,6 +11,7 @@ const hud = document.getElementById("hud");
 const levelDisplay = document.getElementById("levelDisplay");
 const targetAreaDisplay = document.getElementById("targetAreaDisplay");
 const currentAreaDisplay = document.getElementById("currentAreaDisplay");
+const timerDisplay = document.getElementById("timerDisplay");
 const statusText = document.getElementById("statusText");
 
 const LEVELS = {
@@ -18,12 +19,21 @@ const LEVELS = {
     gridSize: 40,
     deckBounds: { minCol: 6, maxCol: 18, minRow: 9, maxRow: 13 },
     targetArea: 12,
+    timeLimit: null,
     shipVariant: 1,
   },
   2: {
     gridSize: 30,
     deckBounds: { minCol: 6, maxCol: 26, minRow: 10, maxRow: 17 },
     targetArea: 24,
+    timeLimit: 45,
+    shipVariant: 2,
+  },
+  3: {
+    gridSize: 30,
+    deckBounds: { minCol: 5, maxCol: 27, minRow: 9, maxRow: 18 },
+    targetArea: 32,
+    timeLimit: 60,
     shipVariant: 2,
   },
 };
@@ -35,8 +45,9 @@ let DECK_BOUNDS = LEVELS[1].deckBounds;
 let TARGET_AREA = LEVELS[1].targetArea;
 
 const gameState = {
-  mode: "title", // "title" | "playing"
+  mode: "title", // "title" | "playing" | "completed" | "failed"
   level: 1,
+  timeRemaining: null,
   capturedCells: new Set(), // "col,row" keys
 };
 
@@ -531,8 +542,18 @@ function captureEnclosedTerritory(loopStartIndex) {
     gameState.mode = "completed";
     statusText.textContent = `Level ${gameState.level} Completed!`;
     completeTitle.textContent = `Level ${gameState.level} Completed!`;
-    completeSummary.textContent = `You measured the exact target area of ${TARGET_AREA} cells on the galleon deck.`;
-    nextLevelButton.style.display = gameState.level < 2 ? "inline-block" : "none";
+    completeSummary.textContent =
+      gameState.timeRemaining !== null
+        ? `You measured the exact target area of ${TARGET_AREA} cells within the time limit!`
+        : `You measured the exact target area of ${TARGET_AREA} cells on the galleon deck.`;
+
+    if (gameState.level < 3) {
+      nextLevelButton.textContent = `Start Level ${gameState.level + 1}`;
+      nextLevelButton.dataset.nextLevel = String(gameState.level + 1);
+      nextLevelButton.style.display = "inline-block";
+    } else {
+      nextLevelButton.style.display = "none";
+    }
     levelCompleteOverlay.classList.remove("hidden");
   } else {
     statusText.textContent =
@@ -779,10 +800,29 @@ function render() {
   drawWarningBanner();
 }
 
+function updateTimer(dt) {
+  if (gameState.mode !== "playing" || gameState.timeRemaining === null) return;
+
+  gameState.timeRemaining = Math.max(0, gameState.timeRemaining - dt);
+  timerDisplay.textContent = `Time: ${Math.ceil(gameState.timeRemaining)}s`;
+
+  if (gameState.timeRemaining <= 0) {
+    gameState.mode = "failed";
+    statusText.textContent = "Time's up!";
+    completeTitle.textContent = "Time's Up!";
+    completeSummary.textContent = `You needed ${TARGET_AREA} cells before the timer ran out.`;
+    nextLevelButton.textContent = `Retry Level ${gameState.level}`;
+    nextLevelButton.dataset.nextLevel = String(gameState.level);
+    nextLevelButton.style.display = "inline-block";
+    levelCompleteOverlay.classList.remove("hidden");
+  }
+}
+
 function gameLoop(timestamp) {
   const dt = lastTimestamp ? Math.min((timestamp - lastTimestamp) / 1000, 0.05) : 0;
   lastTimestamp = timestamp;
 
+  updateTimer(dt);
   updatePlayer(dt);
   updateConveyors(dt);
   updateBoundaryWheels(dt);
@@ -802,8 +842,16 @@ function startLevel(levelNumber) {
 
   gameState.mode = "playing";
   gameState.level = levelNumber;
+  gameState.timeRemaining = config.timeLimit;
   gameState.capturedCells.clear();
   completedLoops.length = 0;
+
+  if (gameState.timeRemaining !== null) {
+    timerDisplay.classList.remove("hidden");
+    timerDisplay.textContent = `Time: ${gameState.timeRemaining}s`;
+  } else {
+    timerDisplay.classList.add("hidden");
+  }
 
   const startCol = Math.floor((DECK_BOUNDS.minCol + DECK_BOUNDS.maxCol) / 2);
   const startRow = Math.floor((DECK_BOUNDS.minRow + DECK_BOUNDS.maxRow) / 2);
@@ -871,7 +919,8 @@ startButton.addEventListener("click", () => {
 });
 
 nextLevelButton.addEventListener("click", () => {
-  startLevel(2);
+  const next = Number(nextLevelButton.dataset.nextLevel || 2);
+  startLevel(next);
 });
 
 requestAnimationFrame(gameLoop);
