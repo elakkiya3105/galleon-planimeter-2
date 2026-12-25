@@ -11,6 +11,7 @@ const hud = document.getElementById("hud");
 const levelDisplay = document.getElementById("levelDisplay");
 const targetAreaDisplay = document.getElementById("targetAreaDisplay");
 const currentAreaDisplay = document.getElementById("currentAreaDisplay");
+const activationDisplay = document.getElementById("activationDisplay");
 const timerDisplay = document.getElementById("timerDisplay");
 const statusText = document.getElementById("statusText");
 
@@ -48,6 +49,7 @@ const gameState = {
   mode: "title", // "title" | "playing" | "completed" | "failed"
   level: 1,
   timeRemaining: null,
+  activations: 0,
   capturedCells: new Set(), // "col,row" keys
   laneCaptured: [new Set(), new Set()], // Level 3 per-lane captured cells
 };
@@ -583,6 +585,8 @@ function captureEnclosedTerritory(loopStartIndex) {
   let levelCompleted = false;
 
   if (gameState.level === 3) {
+    gameState.activations += 1;
+    activationDisplay.textContent = `Activations: ${gameState.activations}`;
     const upperCount = gameState.laneCaptured[0].size;
     const lowerCount = gameState.laneCaptured[1].size;
     const upperTarget = LEVEL3_LANES[0].targetArea;
@@ -902,9 +906,17 @@ function startLevel(levelNumber) {
   gameState.mode = "playing";
   gameState.level = levelNumber;
   gameState.timeRemaining = config.timeLimit;
+  gameState.activations = 0;
   gameState.capturedCells.clear();
   gameState.laneCaptured = [new Set(), new Set()];
   completedLoops.length = 0;
+
+  if (levelNumber === 3) {
+    activationDisplay.classList.remove("hidden");
+    activationDisplay.textContent = "Activations: 0";
+  } else {
+    activationDisplay.classList.add("hidden");
+  }
 
   if (gameState.timeRemaining !== null) {
     timerDisplay.classList.remove("hidden");
