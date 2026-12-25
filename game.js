@@ -96,6 +96,7 @@ const conveyors = [
 const keysPressed = new Set();
 let lastTimestamp = 0;
 let warningBannerTimer = 0;
+let warningBannerText = "Ballast Collision! Tracing path reset — Try again";
 
 function drawOceanBackground(width, height) {
   const oceanGrad = ctx.createLinearGradient(0, 0, 0, height);
@@ -400,7 +401,7 @@ function drawCompletedLoops() {
 }
 
 function drawConveyors() {
-  if (gameState.level !== 2) return;
+  if (gameState.level < 2) return;
 
   for (const conv of conveyors) {
     const x1 = conv.minCol * GRID_SIZE;
@@ -587,6 +588,16 @@ function captureEnclosedTerritory(loopStartIndex) {
   if (gameState.level === 3) {
     gameState.activations += 1;
     activationDisplay.textContent = `Activations: ${gameState.activations}`;
+
+    // Reverse adjacent conveyor directions after every third mechanism activation
+    if (gameState.activations % 3 === 0) {
+      conveyors[0].dir *= -1;
+      conveyors[2].dir *= -1;
+      warningBannerText = "Conveyor Direction Reversed!";
+      warningBannerTimer = 2.2;
+      statusText.textContent = "Conveyor direction reversed!";
+    }
+
     const upperCount = gameState.laneCaptured[0].size;
     const lowerCount = gameState.laneCaptured[1].size;
     const upperTarget = LEVEL3_LANES[0].targetArea;
@@ -699,7 +710,7 @@ function updatePlayer(dt) {
 }
 
 function updateConveyors(dt) {
-  if (gameState.mode !== "playing" || gameState.level !== 2) return;
+  if (gameState.mode !== "playing" || gameState.level < 2) return;
 
   for (let i = 0; i < conveyors.length; i++) {
     const conv = conveyors[i];
@@ -810,6 +821,7 @@ function updateBallastObstacles(dt) {
       tracedPath.push({ col: player.col, row: player.row });
       player.targetCol = player.col;
       player.targetRow = player.row;
+      warningBannerText = "Ballast Collision! Tracing path reset — Try again";
       warningBannerTimer = 2.2;
       statusText.textContent = "Hit ballast! Trace reset — try again";
     }
@@ -841,7 +853,7 @@ function drawWarningBanner() {
   ctx.font = "600 15px 'Segoe UI', sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("Ballast Collision! Tracing path reset — Try again", canvas.width / 2, y + boxH / 2);
+  ctx.fillText(warningBannerText, canvas.width / 2, y + boxH / 2);
   ctx.restore();
 }
 
