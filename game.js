@@ -3,6 +3,9 @@ const ctx = canvas.getContext("2d");
 
 const startOverlay = document.getElementById("startOverlay");
 const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
+const completeTitle = document.getElementById("completeTitle");
+const completeSummary = document.getElementById("completeSummary");
+const nextLevelButton = document.getElementById("nextLevelButton");
 const startButton = document.getElementById("startButton");
 const hud = document.getElementById("hud");
 const levelDisplay = document.getElementById("levelDisplay");
@@ -10,18 +13,26 @@ const targetAreaDisplay = document.getElementById("targetAreaDisplay");
 const currentAreaDisplay = document.getElementById("currentAreaDisplay");
 const statusText = document.getElementById("statusText");
 
-const GRID_SIZE = 40;
-const COLS = canvas.width / GRID_SIZE; // 24
-const ROWS = canvas.height / GRID_SIZE; // 15
-const TARGET_AREA = 12;
-
-// Equal-sized cell bounds covering the galleon deck
-const DECK_BOUNDS = {
-  minCol: 6,
-  maxCol: 18,
-  minRow: 9,
-  maxRow: 13,
+const LEVELS = {
+  1: {
+    gridSize: 40,
+    deckBounds: { minCol: 6, maxCol: 18, minRow: 9, maxRow: 13 },
+    targetArea: 12,
+    shipVariant: 1,
+  },
+  2: {
+    gridSize: 30,
+    deckBounds: { minCol: 6, maxCol: 26, minRow: 10, maxRow: 17 },
+    targetArea: 24,
+    shipVariant: 2,
+  },
 };
+
+let GRID_SIZE = LEVELS[1].gridSize;
+let COLS = canvas.width / GRID_SIZE;
+let ROWS = canvas.height / GRID_SIZE;
+let DECK_BOUNDS = LEVELS[1].deckBounds;
+let TARGET_AREA = LEVELS[1].targetArea;
 
 const gameState = {
   mode: "title", // "title" | "playing"
@@ -182,6 +193,20 @@ function drawSunkenShip(width, height) {
   ctx.moveTo(105, -20);
   ctx.lineTo(118, -120);
   ctx.stroke();
+
+  if (gameState.level === 2) {
+    // Level 2: larger twin-deck galleon with reinforced stern castle & cannon ports
+    ctx.fillStyle = "#2b2019";
+    ctx.strokeStyle = "#6e5544";
+    ctx.lineWidth = 2;
+    ctx.fillRect(-215, -58, 70, 32);
+    ctx.strokeRect(-215, -58, 70, 32);
+
+    ctx.fillStyle = "#0e1e29";
+    for (let x = -145; x <= 145; x += 48) {
+      ctx.fillRect(x - 6, 26, 12, 10);
+    }
+  }
 
   ctx.restore();
 }
@@ -423,7 +448,10 @@ function captureEnclosedTerritory(loopStartIndex) {
 
   if (currentArea === TARGET_AREA) {
     gameState.mode = "completed";
-    statusText.textContent = "Level 1 Completed!";
+    statusText.textContent = `Level ${gameState.level} Completed!`;
+    completeTitle.textContent = `Level ${gameState.level} Completed!`;
+    completeSummary.textContent = `You measured the exact target area of ${TARGET_AREA} cells on the galleon deck.`;
+    nextLevelButton.style.display = gameState.level < 2 ? "inline-block" : "none";
     levelCompleteOverlay.classList.remove("hidden");
   } else {
     statusText.textContent =
@@ -564,15 +592,41 @@ function gameLoop(timestamp) {
 }
 
 function startLevel(levelNumber) {
+  const config = LEVELS[levelNumber] || LEVELS[1];
+  GRID_SIZE = config.gridSize;
+  COLS = canvas.width / GRID_SIZE;
+  ROWS = canvas.height / GRID_SIZE;
+  DECK_BOUNDS = config.deckBounds;
+  TARGET_AREA = config.targetArea;
+
   gameState.mode = "playing";
   gameState.level = levelNumber;
+  gameState.capturedCells.clear();
+  completedLoops.length = 0;
+
+  const startCol = Math.floor((DECK_BOUNDS.minCol + DECK_BOUNDS.maxCol) / 2);
+  const startRow = Math.floor((DECK_BOUNDS.minRow + DECK_BOUNDS.maxRow) / 2);
+  player.col = startCol;
+  player.row = startRow;
+  player.targetCol = startCol;
+  player.targetRow = startRow;
+  player.x = startCol * GRID_SIZE;
+  player.y = startRow * GRID_SIZE;
+
+  tracedPath.length = 0;
+  tracedPath.push({ col: startCol, row: startRow });
+
+  boundaryWheels[0].x = (DECK_BOUNDS.minCol + 2) * GRID_SIZE;
+  boundaryWheels[0].y = (DECK_BOUNDS.minRow + 1) * GRID_SIZE;
+  boundaryWheels[1].x = (DECK_BOUNDS.maxCol - 2) * GRID_SIZE;
+  boundaryWheels[1].y = (DECK_BOUNDS.maxRow - 1) * GRID_SIZE;
 
   startOverlay.classList.add("hidden");
   levelCompleteOverlay.classList.add("hidden");
   hud.classList.remove("hidden");
   levelDisplay.textContent = `Level ${levelNumber}`;
   targetAreaDisplay.textContent = `Target Area: ${TARGET_AREA} cells`;
-  currentAreaDisplay.textContent = `Current Area: ${gameState.capturedCells.size} cells`;
+  currentAreaDisplay.textContent = `Current Area: 0 cells`;
   statusText.textContent = "Use Arrow Keys or Mouse to trace";
 }
 
@@ -604,6 +658,10 @@ canvas.addEventListener("mousemove", (e) => {
 
 startButton.addEventListener("click", () => {
   startLevel(1);
+});
+
+nextLevelButton.addEventListener("click", () => {
+  startLevel(2);
 });
 
 requestAnimationFrame(gameLoop);
