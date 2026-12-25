@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galleon Planimeter</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="game-wrapper">
+    <header id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-brand">Galleon Planimeter</div>
+      <div class="hud-info">
+        <span id="levelDisplay" class="hud-badge">Level 1</span>
+        <span id="statusText" class="hud-status">Survey the sunken galleon</span>
+      </div>
+    </header>
+
+    <div class="canvas-container">
+      <canvas id="gameCanvas" width="960" height="600"></canvas>
+
+      <div id="startOverlay" class="overlay">
+        <div class="overlay-card">
+          <p class="eyebrow">Nautical Survey Expedition</p>
+          <h1 class="game-title">Galleon Planimeter</h1>
+          <p class="game-subtitle">
+            Chart the sunken wreck and measure its submerged compartments on the sea-floor grid.
+          </p>
+          <button id="startButton" class="start-btn" type="button">
+            Start Game
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
