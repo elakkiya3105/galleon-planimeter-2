@@ -1111,8 +1111,8 @@ function startLevel(levelNumber) {
     ballastObstacles[2].y = (DECK_BOUNDS.minRow + 1) * GRID_SIZE;
     ballastObstacles[2].speed = 115;
     ballastObstacles[2].lane = 0;
-  } else if (levelNumber === 3) {
-    // Upper lane obstacles
+  } else if (levelNumber === 3 || levelNumber === 4) {
+    // Upper lane / maze obstacles
     ballastObstacles[0].x = (LEVEL3_LANES[0].minCol + 4) * GRID_SIZE;
     ballastObstacles[0].y = (LEVEL3_LANES[0].minRow + 1) * GRID_SIZE;
     ballastObstacles[0].dirCol = 1;
@@ -1120,7 +1120,7 @@ function startLevel(levelNumber) {
     ballastObstacles[0].speed = 130;
     ballastObstacles[0].lane = 0;
 
-    // Lower lane obstacles
+    // Lower lane / maze obstacles
     ballastObstacles[1].x = (LEVEL3_LANES[1].maxCol - 4) * GRID_SIZE;
     ballastObstacles[1].y = (LEVEL3_LANES[1].minRow + 1) * GRID_SIZE;
     ballastObstacles[1].dirCol = -1;
@@ -1156,6 +1156,11 @@ window.addEventListener("keydown", (e) => {
       e.preventDefault();
     }
     keysPressed.add(e.key);
+  } else if (gameState.mode === "playing" && e.key === " ") {
+    e.preventDefault();
+    for (const wheel of boundaryWheels) {
+      wheel.dirCol *= -1;
+    }
   }
 });
 
