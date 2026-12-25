@@ -93,6 +93,15 @@ const LEVEL3_LANES = [
   { name: "Lower Lane", minCol: 5, maxCol: 27, minRow: 15, maxRow: 18, targetArea: 16 },
 ];
 
+// Mechanical maze barriers for Level 4 (grid cell blocks creating narrow paths)
+const LEVEL4_BARRIERS = [
+  { minCol: 8, maxCol: 14, minRow: 10, maxRow: 11 },
+  { minCol: 17, maxCol: 24, minRow: 10, maxRow: 11 },
+  { minCol: 11, maxCol: 13, minRow: 12, maxRow: 16 },
+  { minCol: 19, maxCol: 21, minRow: 12, maxRow: 16 },
+  { minCol: 7, maxCol: 16, minRow: 16, maxRow: 17 },
+];
+
 // Moving conveyors for Level 2
 const conveyors = [
   { minCol: 8, maxCol: 14, row: 11, dir: 1, speed: 55, phase: 0, activations: 0, activeWheels: new Set() },
@@ -335,6 +344,32 @@ function drawGrid(width, height) {
   }
 
   ctx.restore();
+}
+
+function drawLevel4Maze() {
+  if (gameState.level !== 4) return;
+
+  ctx.save();
+  for (const b of LEVEL4_BARRIERS) {
+    const x = b.minCol * GRID_SIZE;
+    const y = b.minRow * GRID_SIZE;
+    const w = (b.maxCol - b.minCol) * GRID_SIZE;
+    const h = (b.maxRow - b.minRow) * GRID_SIZE;
+
+    ctx.fillStyle = "#1c262e";
+    ctx.strokeStyle = "#e6b85c";
+    ctx.lineWidth = 2;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeRect(x, y, w, h);
+  }
+  ctx.restore();
+}
+
+function isBlockedByMazeBarrier(col, row) {
+  if (gameState.level !== 4) return false;
+  return LEVEL4_BARRIERS.some(
+    (b) => col > b.minCol && col < b.maxCol && row > b.minRow && row < b.maxRow
+  );
 }
 
 function drawCapturedTerritory() {
@@ -708,8 +743,10 @@ function updatePlayer(dt) {
 
     if (dCol !== 0 || dRow !== 0) {
       const next = clampGridCoord(player.col + dCol, player.row + dRow);
-      player.targetCol = next.col;
-      player.targetRow = next.row;
+      if (!isBlockedByMazeBarrier(next.col, next.row)) {
+        player.targetCol = next.col;
+        player.targetRow = next.row;
+      }
     }
   }
 
@@ -872,6 +909,7 @@ function render() {
   drawSeabed(width, height);
   drawSunkenShip(width, height);
   drawGrid(width, height);
+  drawLevel4Maze();
   drawCapturedTerritory();
   drawCompletedLoops();
   drawTracedPath();
