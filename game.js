@@ -49,6 +49,7 @@ const gameState = {
   level: 1,
   timeRemaining: null,
   capturedCells: new Set(), // "col,row" keys
+  laneCaptured: [new Set(), new Set()], // Level 3 per-lane captured cells
 };
 
 const player = {
@@ -79,8 +80,8 @@ const ballastObstacles = [
 ];
 
 const LEVEL3_LANES = [
-  { name: "Upper Lane", minCol: 5, maxCol: 27, minRow: 9, maxRow: 12 },
-  { name: "Lower Lane", minCol: 5, maxCol: 27, minRow: 15, maxRow: 18 },
+  { name: "Upper Lane", minCol: 5, maxCol: 27, minRow: 9, maxRow: 12, targetArea: 12 },
+  { name: "Lower Lane", minCol: 5, maxCol: 27, minRow: 15, maxRow: 18, targetArea: 16 },
 ];
 
 // Moving conveyors for Level 2
@@ -567,19 +568,40 @@ function captureEnclosedTerritory(loopStartIndex) {
           gameState.capturedCells.add(key);
           newlyCaptured++;
         }
+        if (gameState.level === 3) {
+          LEVEL3_LANES.forEach((lane, idx) => {
+            if (c >= lane.minCol && c < lane.maxCol && r >= lane.minRow && r < lane.maxRow) {
+              gameState.laneCaptured[idx].add(key);
+            }
+          });
+        }
       }
     }
   }
 
   const currentArea = gameState.capturedCells.size;
-  currentAreaDisplay.textContent = `Current Area: ${currentArea} cells`;
+  let levelCompleted = false;
 
-  if (currentArea === TARGET_AREA) {
+  if (gameState.level === 3) {
+    const upperCount = gameState.laneCaptured[0].size;
+    const lowerCount = gameState.laneCaptured[1].size;
+    const upperTarget = LEVEL3_LANES[0].targetArea;
+    const lowerTarget = LEVEL3_LANES[1].targetArea;
+    currentAreaDisplay.textContent = `Current: Upper ${upperCount}/${upperTarget} | Lower ${lowerCount}/${lowerTarget}`;
+    levelCompleted = upperCount === upperTarget && lowerCount === lowerTarget;
+  } else {
+    currentAreaDisplay.textContent = `Current Area: ${currentArea} cells`;
+    levelCompleted = currentArea === TARGET_AREA;
+  }
+
+  if (levelCompleted) {
     gameState.mode = "completed";
     statusText.textContent = `Level ${gameState.level} Completed!`;
     completeTitle.textContent = `Level ${gameState.level} Completed!`;
     completeSummary.textContent =
-      gameState.timeRemaining !== null
+      gameState.level === 3
+        ? `You measured both lane territories (${LEVEL3_LANES[0].targetArea} & ${LEVEL3_LANES[1].targetArea} cells) within the time limit!`
+        : gameState.timeRemaining !== null
         ? `You measured the exact target area of ${TARGET_AREA} cells within the time limit!`
         : `You measured the exact target area of ${TARGET_AREA} cells on the galleon deck.`;
 
@@ -881,6 +903,7 @@ function startLevel(levelNumber) {
   gameState.level = levelNumber;
   gameState.timeRemaining = config.timeLimit;
   gameState.capturedCells.clear();
+  gameState.laneCaptured = [new Set(), new Set()];
   completedLoops.length = 0;
 
   if (gameState.timeRemaining !== null) {
@@ -951,8 +974,13 @@ function startLevel(levelNumber) {
   levelCompleteOverlay.classList.add("hidden");
   hud.classList.remove("hidden");
   levelDisplay.textContent = `Level ${levelNumber}`;
-  targetAreaDisplay.textContent = `Target Area: ${TARGET_AREA} cells`;
-  currentAreaDisplay.textContent = `Current Area: 0 cells`;
+  if (levelNumber === 3) {
+    targetAreaDisplay.textContent = `Targets: Upper ${LEVEL3_LANES[0].targetArea} | Lower ${LEVEL3_LANES[1].targetArea}`;
+    currentAreaDisplay.textContent = `Current: Upper 0/${LEVEL3_LANES[0].targetArea} | Lower 0/${LEVEL3_LANES[1].targetArea}`;
+  } else {
+    targetAreaDisplay.textContent = `Target Area: ${TARGET_AREA} cells`;
+    currentAreaDisplay.textContent = `Current Area: 0 cells`;
+  }
   statusText.textContent = "Use Arrow Keys or Mouse to trace";
 }
 
